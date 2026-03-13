@@ -6,7 +6,7 @@ export default function UploadScreen({ onUploadSuccess, apiBase }) {
   const [isDragging, setIsDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
-  const [fileName, setFileName] = useState('');
+  const [selectedFile, setSelectedFile] = useState(null);
   const fileInputRef = useRef(null);
 
   const handleDrag = (e) => {
@@ -29,24 +29,34 @@ export default function UploadScreen({ onUploadSuccess, apiBase }) {
     setIsDragging(false);
     const files = e.dataTransfer.files;
     if (files && files.length > 0) {
-      uploadFile(files[0]);
+      if (files[0].name.endsWith('.csv')) {
+        setSelectedFile(files[0]);
+        setError('');
+      } else {
+        setError('Please upload a CSV file.');
+      }
     }
   };
 
   const handleFileSelect = (e) => {
     const files = e.target.files;
     if (files && files.length > 0) {
-      uploadFile(files[0]);
+      if (files[0].name.endsWith('.csv')) {
+        setSelectedFile(files[0]);
+        setError('');
+      } else {
+        setError('Please upload a CSV file.');
+      }
+    }
+  };
+
+  const handleUploadClick = () => {
+    if (selectedFile) {
+      uploadFile(selectedFile);
     }
   };
 
   const uploadFile = async (file) => {
-    if (!file.name.endsWith('.csv')) {
-      setError('Please upload a CSV file.');
-      return;
-    }
-
-    setFileName(file.name);
     setUploading(true);
     setError('');
 
@@ -103,8 +113,8 @@ export default function UploadScreen({ onUploadSuccess, apiBase }) {
           initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ delay: 0.4 }}
-          className={`upload-zone p-10 cursor-pointer ${isDragging ? 'drag-over' : ''}`}
-          onClick={() => fileInputRef.current?.click()}
+          className={`upload-zone p-10 cursor-pointer ${isDragging ? 'drag-over' : ''} ${selectedFile ? 'border-orange-500/50 bg-orange-500/5' : ''}`}
+          onClick={() => !selectedFile && fileInputRef.current?.click()}
           onDragEnter={handleDragIn}
           onDragLeave={handleDragOut}
           onDragOver={handleDrag}
@@ -121,7 +131,41 @@ export default function UploadScreen({ onUploadSuccess, apiBase }) {
           {uploading ? (
             <div className="flex flex-col items-center gap-4">
               <div className="w-12 h-12 rounded-full border-2 border-orange-500 border-t-transparent animate-spin" />
-              <p className="text-white/70 text-sm">Processing {fileName}...</p>
+              <p className="text-white/70 text-sm">Processing {selectedFile?.name || 'File'}...</p>
+            </div>
+          ) : selectedFile ? (
+            <div className="flex flex-col items-center gap-4">
+              <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 flex items-center justify-center">
+                <FiCheck className="text-emerald-400 text-2xl" />
+              </div>
+              <div>
+                <p className="text-white/80 font-medium mb-1">
+                  {selectedFile.name}
+                </p>
+                <p className="text-white/40 text-sm mb-4">
+                  File ready for analysis
+                </p>
+                <div className="flex gap-3">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleUploadClick();
+                    }}
+                    className="px-6 py-2.5 rounded-xl bg-orange-500 text-white font-bold text-sm hover:bg-orange-600 transition-colors shadow-lg shadow-orange-500/20"
+                  >
+                    Analyze Data
+                  </button>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedFile(null);
+                    }}
+                    className="px-6 py-2.5 rounded-xl bg-white/5 text-white/60 font-medium text-sm hover:bg-white/10 transition-colors"
+                  >
+                    Change File
+                  </button>
+                </div>
+              </div>
             </div>
           ) : (
             <div className="flex flex-col items-center gap-4">

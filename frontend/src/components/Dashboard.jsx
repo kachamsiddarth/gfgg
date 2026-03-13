@@ -40,40 +40,40 @@ function MetricCard({ icon: Icon, label, value, color, index }) {
   );
 }
 
-export default function Dashboard({ stats, latestChart, columns }) {
+export default function Dashboard({ stats, latestChart, columns, onResetData }) {
   const metrics = stats
     ? [
-        {
-          icon: FiDollarSign,
-          label: 'Total Revenue',
-          value: `$${formatNumber(stats.total_revenue)}`,
-          color: '#FFA500',
-        },
-        {
-          icon: FiTarget,
-          label: 'Conversions',
-          value: formatNumber(stats.total_conversions),
-          color: '#4CAF50',
-        },
-        {
-          icon: FiTrendingUp,
-          label: 'Avg ROI',
-          value: `${stats.avg_roi?.toFixed?.(2) ?? stats.avg_roi}`,
-          color: '#2196F3',
-        },
-        {
-          icon: FiBarChart2,
-          label: 'Campaigns',
-          value: formatNumber(stats.total_campaigns),
-          color: '#E040FB',
-        },
-        {
-          icon: FiAward,
-          label: 'Top Channel',
-          value: stats.top_channel || 'N/A',
-          color: '#FFD54F',
-        },
-      ]
+      {
+        icon: FiDollarSign,
+        label: 'Total Revenue',
+        value: `$${formatNumber(stats.total_revenue)}`,
+        color: '#FFA500',
+      },
+      {
+        icon: FiTarget,
+        label: 'Conversions',
+        value: formatNumber(stats.total_conversions),
+        color: '#4CAF50',
+      },
+      {
+        icon: FiTrendingUp,
+        label: 'Avg ROI',
+        value: `${stats.avg_roi?.toFixed?.(2) ?? stats.avg_roi}`,
+        color: '#2196F3',
+      },
+      {
+        icon: FiBarChart2,
+        label: 'Campaigns',
+        value: formatNumber(stats.total_campaigns),
+        color: '#E040FB',
+      },
+      {
+        icon: FiAward,
+        label: 'Top Channel',
+        value: stats.top_channel || 'N/A',
+        color: '#FFD54F',
+      },
+    ]
     : [];
 
   return (

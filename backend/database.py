@@ -2,6 +2,8 @@ import sqlite3
 import pandas as pd
 import os
 
+import re
+
 DB_PATH = os.path.join(os.path.dirname(__file__), "campaigns.db")
 
 def get_connection():
@@ -49,44 +51,104 @@ def load_csv_from_bytes(file_bytes: bytes, filename: str) -> dict:
     """Load CSV from uploaded file bytes."""
     import io
     
-    # Try different encodings
+    # Try different encodings and delimiters
     encodings_to_try = ['utf-8', 'iso-8859-1', 'cp1252', 'latin1']
+    delimiters_to_try = [',', ';', '\t', '|']
     df = None
     
+    # 1. SMART SEARCH: If this looks like a binary file (e.g. bplist), 
+    # try to find the start of the actual CSV data by looking for known headers.
+    target_header = b"Campaign_ID"
+    header_index = file_bytes.find(target_header)
+    
+    # If found but not at start, slice it
+    if header_index > 0:
+        file_bytes = file_bytes[header_index:]
+    
     for encoding in encodings_to_try:
-        try:
-            df = pd.read_csv(io.BytesIO(file_bytes), encoding=encoding)
-            break
-        except UnicodeDecodeError:
-            continue
+        if df is not None: break
+        for sep in delimiters_to_try:
+            try:
+                # Seek to start for each attempt
+                file_buffer = io.BytesIO(file_bytes)
+                df = pd.read_csv(file_buffer, encoding=encoding, sep=sep)
+                
+                # Basic validation: if we only have one column and it's a long string, likely wrong delimiter
+                if df.shape[1] <= 1 and len(df) > 0:
+                    first_col = str(df.columns[0])
+                    if any(d in first_col for d in [',', ';', '\t']):
+                        df = None
+                        continue
+                
+                # If we successfully read it and have multiple columns, we're likely good
+                if df.shape[1] > 1 or (df.shape[1] == 1 and len(df) > 0):
+                    break
+                else:
+                    df = None
+            except Exception:
+                continue
             
     if df is None:
-        raise ValueError("Could not decode the CSV file. Please ensure it is saved with UTF-8 encoding.")
+        raise ValueError("Could not parse the CSV file. Please ensure it is a valid CSV and is saved with a supported encoding (UTF-8 recommended).")
 
-    # Clean column names
-    df.columns = [str(col).strip().replace(" ", "_") for col in df.columns]
+    # Clean column names and data
+    try:
+        df.columns = [str(col).strip().replace(" ", "_") for col in df.columns]
+        
+        # Replace NaNs with empty string or appropriate defaults
+        df = df.replace({pd.NA: "", float('nan'): 0})
+        
+        # Ensure numeric columns are actually numeric where possible
+        for col in df.columns:
+            if df[col].dtype == object:
+                try:
+                    # Try to convert to numeric if it looks like numbers
+                    sample_non_empty = df[col][df[col] != ""].head(10)
+                    if len(sample_non_empty) > 0 and all(re.match(r'^-?\d*\.?\d*$', str(x)) for x in sample_non_empty):
+                        df[col] = pd.to_numeric(df[col].replace("", 0))
+                except:
+                    pass
 
-    # Replace NaNs with empty string to avoid robust JSON serialization errors in FastAPI
-    df = df.fillna("")
+        # ensure row count is greater than 0
+        if df.shape[0] == 0:
+            raise ValueError("The CSV file appears to be empty.")
 
+        conn = get_connection()
+        conn.execute("DROP TABLE IF EXISTS campaigns")
+        conn.commit()
+
+        df.to_sql("campaigns", conn, if_exists="replace", index=False)
+        conn.commit()
+
+        row_count = len(df)
+        columns = list(df.columns)
+        sample = df.head(3).to_dict(orient="records")
+
+        conn.close()
+
+        return {
+            "row_count": row_count,
+            "columns": columns,
+            "sample": sample
+        }
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        if "ValueError" in str(type(e)):
+            raise e
+        raise ValueError(f"Error processing CSV data: {str(e)}")
+
+def clear_database():
+    """Wipe the campaigns table."""
     conn = get_connection()
-    conn.execute("DROP TABLE IF EXISTS campaigns")
-    conn.commit()
-
-    df.to_sql("campaigns", conn, if_exists="replace", index=False)
-    conn.commit()
-
-    row_count = len(df)
-    columns = list(df.columns)
-    sample = df.head(3).to_dict(orient="records")
-
-    conn.close()
-
-    return {
-        "row_count": row_count,
-        "columns": columns,
-        "sample": sample
-    }
+    try:
+        conn.execute("DROP TABLE IF EXISTS campaigns")
+        conn.commit()
+        return True
+    except Exception:
+        return False
+    finally:
+        conn.close()
 
 def get_columns() -> list:
     """Return the column names of the campaigns table."""
@@ -145,7 +207,10 @@ def get_summary_stats() -> dict:
                 "SELECT Channel_Used, SUM(Revenue) as total_rev FROM campaigns GROUP BY Channel_Used ORDER BY total_rev DESC LIMIT 1"
             )
             result = cursor.fetchone()
-            stats["top_channel"] = result[0] if result and result[0] else "N/A"
+            if result and len(result) > 0:
+                stats["top_channel"] = result[0] if result[0] else "N/A"
+            else:
+                stats["top_channel"] = "N/A"
         except Exception:
             stats["top_channel"] = "N/A"
 

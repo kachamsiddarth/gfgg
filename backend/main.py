@@ -4,7 +4,7 @@ from pydantic import BaseModel
 from typing import Optional
 import uvicorn
 
-from database import init_db, load_csv_from_bytes, get_columns, get_table_exists, get_summary_stats
+from database import init_db, load_csv_from_bytes, get_columns, get_table_exists, get_summary_stats, clear_database
 from llm_service import generate_sql, generate_insights, generate_summary
 from query_executor import execute_query, suggest_chart_type
 
@@ -40,6 +40,13 @@ class SummaryRequest(BaseModel):
 @app.get("/health")
 def health_check():
     return {"status": "ok", "data_loaded": get_table_exists()}
+
+
+@app.post("/reset-data")
+def reset_data():
+    """Wipe all loaded data."""
+    success = clear_database()
+    return {"success": success}
 
 
 @app.post("/upload-csv")

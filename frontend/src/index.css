@@ -10,6 +10,8 @@
   --glow-gold: 0 0 20px rgba(255, 215, 79, 0.2);
   --glass-bg: rgba(255, 255, 255, 0.04);
   --glass-border: rgba(255, 255, 255, 0.08);
+  --chart-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.5);
+  --inner-glow: inset 0 1px 1px rgba(255, 255, 255, 0.1);
 }
 
 /* ===== Base ===== */
@@ -37,13 +39,16 @@ body {
 ::-webkit-scrollbar {
   width: 6px;
 }
+
 ::-webkit-scrollbar-track {
   background: rgba(255, 255, 255, 0.02);
 }
+
 ::-webkit-scrollbar-thumb {
   background: rgba(255, 165, 0, 0.3);
   border-radius: 3px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 165, 0, 0.5);
 }
@@ -94,10 +99,12 @@ body {
   transition: all 0.3s ease;
   font-size: 14px;
 }
+
 .btn-primary:hover {
   transform: translateY(-2px);
   box-shadow: 0 8px 30px rgba(255, 165, 0, 0.4);
 }
+
 .btn-primary:active {
   transform: translateY(0);
 }
@@ -121,6 +128,7 @@ body {
     transform: scale(0.8);
     opacity: 0.8;
   }
+
   100% {
     transform: scale(2);
     opacity: 0;
@@ -142,10 +150,12 @@ body {
   border-radius: 20px;
   transition: all 0.3s ease;
 }
+
 .upload-zone:hover {
   border-color: rgba(255, 165, 0, 0.6);
   background: rgba(255, 165, 0, 0.04);
 }
+
 .upload-zone.drag-over {
   border-color: #FFA500;
   background: rgba(255, 165, 0, 0.08);
@@ -175,6 +185,7 @@ body {
   padding: 20px;
   transition: all 0.3s ease;
 }
+
 .metric-card:hover {
   border-color: rgba(255, 165, 0, 0.2);
   box-shadow: 0 0 30px rgba(255, 165, 0, 0.1);
@@ -183,9 +194,12 @@ body {
 
 /* ===== Speaking Avatar ===== */
 @keyframes speakGlow {
-  0%, 100% {
+
+  0%,
+  100% {
     box-shadow: 0 0 20px rgba(255, 165, 0, 0.3), 0 0 40px rgba(255, 165, 0, 0.1);
   }
+
   50% {
     box-shadow: 0 0 40px rgba(255, 165, 0, 0.6), 0 0 80px rgba(255, 165, 0, 0.3);
   }
@@ -197,20 +211,31 @@ body {
 
 /* ===== Chart Container ===== */
 .chart-container {
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 16px;
-  padding: 20px;
+  background: rgba(10, 10, 15, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 24px;
+  padding: 24px;
+  box-shadow: var(--chart-shadow);
+  position: relative;
+  overflow: hidden;
+}
+
+.chart-container::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 165, 0, 0.2), transparent);
 }
 
 /* ===== Loading Shimmer ===== */
 .shimmer {
-  background: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0.03) 0%,
-    rgba(255, 255, 255, 0.08) 50%,
-    rgba(255, 255, 255, 0.03) 100%
-  );
+  background: linear-gradient(90deg,
+      rgba(255, 255, 255, 0.03) 0%,
+      rgba(255, 255, 255, 0.08) 50%,
+      rgba(255, 255, 255, 0.03) 100%);
   background-size: 200% 100%;
   animation: shimmer 2s linear infinite;
 }

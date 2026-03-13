@@ -72,6 +72,8 @@ export default function ChartRenderer({ data, chartType = 'bar', xKey, yKeys }) 
           backgroundColor: CHART_COLORS.slice(0, values.length),
           borderColor: CHART_BORDERS.slice(0, values.length),
           borderWidth: 2,
+          hoverOffset: 20,
+          weight: 2,
         };
       }
 
@@ -80,25 +82,42 @@ export default function ChartRenderer({ data, chartType = 'bar', xKey, yKeys }) 
           label: key.replace(/_/g, ' '),
           data: values,
           borderColor: CHART_BORDERS[colorIndex],
-          backgroundColor: CHART_COLORS[colorIndex].replace('0.8', '0.1'),
+          backgroundColor: (context) => {
+            const ctx = context.chart.ctx;
+            const gradient = ctx.createLinearGradient(0, 0, 0, 400);
+            gradient.addColorStop(0, CHART_COLORS[colorIndex]);
+            gradient.addColorStop(1, 'rgba(0,0,0,0)');
+            return gradient;
+          },
           fill: true,
           tension: 0.4,
-          pointRadius: 4,
+          pointRadius: 6,
           pointBackgroundColor: CHART_BORDERS[colorIndex],
           pointBorderColor: '#0a0a0f',
           pointBorderWidth: 2,
-          pointHoverRadius: 6,
+          pointHoverRadius: 8,
+          pointHoverBorderWidth: 4,
+          borderWidth: 3,
         };
       }
 
       return {
         label: key.replace(/_/g, ' '),
         data: values,
-        backgroundColor: CHART_COLORS[colorIndex],
+        backgroundColor: (context) => {
+          const ctx = context.chart.ctx;
+          const gradient = ctx.createLinearGradient(0, 0, 0, 400);
+          gradient.addColorStop(0, CHART_COLORS[colorIndex]);
+          gradient.addColorStop(1, CHART_COLORS[colorIndex].replace('0.8', '0.4'));
+          return gradient;
+        },
         borderColor: CHART_BORDERS[colorIndex],
         borderWidth: 1,
-        borderRadius: 6,
+        borderRadius: 12,
         borderSkipped: false,
+        hoverBackgroundColor: CHART_BORDERS[colorIndex],
+        barThickness: 'flex',
+        maxBarThickness: 50,
       };
     });
 
@@ -107,8 +126,8 @@ export default function ChartRenderer({ data, chartType = 'bar', xKey, yKeys }) 
 
   if (!chartData) {
     return (
-      <div className="flex items-center justify-center h-64 text-white/30 text-sm">
-        No chart data available
+      <div className="flex items-center justify-center h-64 text-white/30 text-sm italic">
+        Awaiting analytical data...
       </div>
     );
   }
@@ -116,54 +135,91 @@ export default function ChartRenderer({ data, chartType = 'bar', xKey, yKeys }) 
   const commonOptions = {
     responsive: true,
     maintainAspectRatio: false,
+    layout: {
+      padding: {
+        top: 20,
+        bottom: 10,
+        left: 10,
+        right: 10
+      }
+    },
     animation: {
-      duration: 800,
+      duration: 1200,
       easing: 'easeOutQuart',
+    },
+    hover: {
+      mode: 'index',
+      intersect: false,
     },
     plugins: {
       legend: {
-        display: yKeys.length > 1 || chartType === 'pie' || chartType === 'doughnut',
+        display: true,
         position: 'top',
+        align: 'end',
         labels: {
-          color: 'rgba(255,255,255,0.6)',
-          font: { family: 'Inter', size: 12 },
-          padding: 16,
+          color: 'rgba(255,255,255,0.7)',
+          font: { family: 'Inter', size: 12, weight: '500' },
+          padding: 20,
           usePointStyle: true,
-          pointStyleWidth: 8,
+          pointStyle: 'circle',
+          boxWidth: 8,
         },
       },
       tooltip: {
-        backgroundColor: 'rgba(10, 10, 15, 0.95)',
-        titleColor: '#FFA500',
-        bodyColor: 'rgba(255,255,255,0.8)',
-        borderColor: 'rgba(255, 165, 0, 0.2)',
+        backgroundColor: 'rgba(15, 15, 25, 0.9)',
+        titleColor: '#FFD54F',
+        titleFont: { family: 'Inter', size: 14, weight: '700' },
+        bodyColor: '#fff',
+        bodyFont: { family: 'Inter', size: 13 },
+        borderColor: 'rgba(255, 165, 0, 0.3)',
         borderWidth: 1,
-        cornerRadius: 8,
-        padding: 12,
-        titleFont: { family: 'Inter', weight: '600' },
-        bodyFont: { family: 'Inter' },
+        cornerRadius: 12,
+        padding: 14,
+        displayColors: true,
+        usePointStyle: true,
+        callbacks: {
+          label: (context) => {
+            let label = context.dataset.label || '';
+            if (label) label += ': ';
+            if (context.parsed.y !== null) {
+              label += new Intl.NumberFormat('en-US').format(context.parsed.y);
+            }
+            return label;
+          }
+        }
       },
     },
     scales:
       chartType === 'pie' || chartType === 'doughnut'
         ? {}
         : {
-            x: {
-              grid: { color: 'rgba(255,255,255,0.04)' },
-              ticks: {
-                color: 'rgba(255,255,255,0.4)',
-                font: { family: 'Inter', size: 11 },
-                maxRotation: 45,
-              },
+          x: {
+            grid: {
+              display: false,
+              drawBorder: false
             },
-            y: {
-              grid: { color: 'rgba(255,255,255,0.04)' },
-              ticks: {
-                color: 'rgba(255,255,255,0.4)',
-                font: { family: 'Inter', size: 11 },
-              },
+            ticks: {
+              color: 'rgba(255,255,255,0.5)',
+              font: { family: 'Inter', size: 11 },
+              maxRotation: 45,
+              minRotation: 0,
             },
           },
+          y: {
+            grid: {
+              color: 'rgba(255,255,255,0.05)',
+              drawBorder: false
+            },
+            ticks: {
+              color: 'rgba(255,255,255,0.5)',
+              font: { family: 'Inter', size: 11 },
+              callback: (value) => {
+                if (value >= 1000) return (value / 1000) + 'k';
+                return value;
+              }
+            },
+          },
+        },
   };
 
   const chartStyle = { height: '320px' };

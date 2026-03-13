@@ -7,41 +7,43 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # Configure Gemini SDK
-genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
+api_key = os.getenv("GEMINI_API_KEY")
+genai.configure(api_key=api_key)
 
-def get_best_model():
-    """Discover the best available model to avoid 404s."""
-    try:
-        models = [m.name for m in genai.list_models() if "generateContent" in m.supported_generation_methods]
-        
-        # Priority list of models to look for
-        priority = [
-            "gemini-1.5-flash-latest",
-            "gemini-1.5-flash",
-            "gemini-2.0-flash-exp",
-            "gemini-1.5-pro-latest",
-            "gemini-1.5-pro",
-            "gemini-pro"
-        ]
-        
-        for p in priority:
-            # Check for exact match or suffix match in the full model name (models/...)
-            for m in models:
-                if m.split("/")[-1] == p or m == p:
-                    return genai.GenerativeModel(m)
-        
-        # Fallback to the first available gemini model
-        for m in models:
-            if "gemini" in m:
-                return genai.GenerativeModel(m)
+def call_gemini_with_fallback(prompt):
+    """Call Gemini with the specific models available on this account."""
+    models_to_try = [
+        "gemini-2.0-flash",
+        "gemini-1.5-flash",
+        "gemini-1.5-pro",
+        "gemini-2.0-pro-exp-02-05", # New pro experimental
+        "gemini-flash-latest"
+    ]
+    
+    last_error = None
+    for model_name in models_to_try:
+        try:
+            m = genai.GenerativeModel(model_name)
+            response = m.generate_content(prompt)
+            return response.text
+        except Exception as e:
+            last_error = e
+            error_str = str(e).lower()
+            
+            # If it's a 429 (quota), we continue to the next model 
+            # instead of raising, as different models have different quotas.
+            if "429" in error_str or "quota" in error_str or "exhausted" in error_str:
+                print(f"Quota hit for {model_name}. Attempting next model...")
+                continue
                 
-        # Hard fallback
-        return genai.GenerativeModel("gemini-pro")
-    except Exception:
-        return genai.GenerativeModel("gemini-pro")
-
-model = get_best_model()
-
+            # If it's a 404, we try the next one
+            if "404" in error_str or "not found" in error_str:
+                continue
+            
+            # For other errors, we also try to fallback
+            continue
+            
+    raise last_error if last_error else Exception("All Gemini models failed (likely all quotas exhausted).")
 
 def generate_sql(question: str, columns: list, conversation_history: list = None) -> dict:
     """
@@ -67,36 +69,37 @@ Previous conversation context:
 """
 
     prompt = f"""You are a SQL expert working with a SQLite database containing a table called "campaigns" with marketing campaign data.
+    
+    The table has these columns: {columns_str}
 
-The table has these columns: {columns_str}
+    NOTE: If this is the Nykaa dataset, the following columns are expected: 
+    Campaign_ID, Campaign_Type, Target_Audience, Duration, Channel_Used, Impressions, Clicks, Leads, Conversions, Revenue, Acquisition_Cost, ROI, Language, Engagement_Score, Customer_Segment, Date
+    
+    If the detected columns ({columns_str}) seem to have binary garbage or are "Unnamed", try to map the user's request to the expected Nykaa columns above.
 
-{history_context}
+    {history_context}
+ Rules:
+    1. ONLY generate SQL queries for questions related to marketing campaign data.
+    2. If the question is NOT related to marketing campaigns or the dataset, respond with EXACTLY this JSON:
+       {{"is_relevant": false, "sql": "", "message": "This question is not related to the dataset. Please ask questions about marketing campaign performance."}}
+    3. Do NOT answer general knowledge questions.
+    4. Do NOT fabricate data or numbers.
+    5. ONLY use the columns listed above. If a user asks about a column that doesn't exist, respond with:
+       {{"is_relevant": false, "sql": "", "message": "This dataset does not contain that data. Available fields include: {columns_str}"}}
+    6. Generate ONLY SELECT statements. Never generate INSERT, UPDATE, DELETE, DROP, or any data-modifying queries.
+    7. Keep the SQL simple and efficient.
+    8. For time-based queries, use the Date column.
+    9. If this is a follow-up query (like "filter", "now show", "drill down"), use the conversation context to build upon the previous query.
 
-Rules:
-1. ONLY generate SQL queries for questions related to marketing campaign data.
-2. If the question is NOT related to marketing campaigns or the dataset, respond with EXACTLY this JSON:
-   {{"is_relevant": false, "sql": "", "message": "This question is not related to the dataset. Please ask questions about marketing campaign performance."}}
-3. Do NOT answer general knowledge questions.
-4. Do NOT fabricate data or numbers.
-5. ONLY use the columns listed above. If a user asks about a column that doesn't exist, respond with:
-   {{"is_relevant": false, "sql": "", "message": "This dataset does not contain that data. Available fields include: {columns_str}"}}
-6. Generate ONLY SELECT statements. Never generate INSERT, UPDATE, DELETE, DROP, or any data-modifying queries.
-7. Keep the SQL simple and efficient.
-8. For time-based queries, use the Date column.
-9. If this is a follow-up query (like "filter", "now show", "drill down"), use the conversation context to build upon the previous query.
+    User question: "{question}"
 
-User question: "{question}"
-
-Respond with ONLY a JSON object in this exact format (no markdown, no code blocks):
-{{"is_relevant": true, "sql": "SELECT ...", "message": "Description of what this query does"}}
-
-For irrelevant questions:
-{{"is_relevant": false, "sql": "", "message": "Explanation of why this cannot be answered"}}
-"""
+    Respond with ONLY a JSON object in this exact format (no markdown, no code blocks):
+    {{"is_relevant": true, "sql": "SELECT ...", "message": "Description of what this query does"}}
+    """
 
     try:
-        response = model.generate_content(prompt)
-        text = response.text.strip()
+        text = call_gemini_with_fallback(prompt)
+        text = text.strip()
 
         # Clean markdown code blocks if present
         text = re.sub(r'^```json\s*', '', text)
@@ -139,29 +142,31 @@ def generate_insights(question: str, data: list, sql: str, columns: list) -> str
     data_preview = data[:50] if len(data) > 50 else data
     data_str = json.dumps(data_preview, indent=2, default=str)
 
-    prompt = f"""You are a senior business analyst presenting findings to a C-suite executive.
+    prompt = f"""You are an elite strategic business consultant delivering high-impact insights to a Chief Executive Officer.
 
-The executive asked: "{question}"
+The executive's inquiry: "{question}"
 
-The SQL query executed was:
+Technical context (SQL performed):
 {sql}
 
-The results are:
+Dataset Snapshot:
 {data_str}
 
-Total rows returned: {len(data)}
+Total Record Count: {len(data)}
 
-Provide a clear, conversational insight summary. Be specific with numbers and percentages.
-Format your response as a brief paragraph (3-5 sentences). 
-Highlight the key takeaways and any notable trends or outliers.
-Use a professional but conversational tone, as if you're briefing an executive.
-Do NOT use markdown formatting. Just plain text.
-Do NOT start with "Based on the data" - be more creative with your opening.
+Perspective: 
+Deliver a sophisticated, executive-level narrative that synthesizes these results. Focus on strategic implications rather than just reciting numbers.
+- Use precise, professional vocabulary (e.g., "pivotal," "stagnating," "exponentially," "divergent").
+- Identify non-obvious correlations or trends within the data.
+- Ensure the flow is natural and authoritative.
+- Maintain a length of 3-5 concise, information-dense sentences.
+- Avoid markdown. Provide ONLY the narrative text.
+- Crucially: Do NOT use formulaic openings like "Based on the data" or "The results show". Start directly with the core insight or a strategic observation.
 """
 
     try:
-        response = model.generate_content(prompt)
-        return response.text.strip()
+        text = call_gemini_with_fallback(prompt)
+        return text.strip()
     except Exception as e:
         return f"I found {len(data)} results for your query, but had trouble generating a detailed analysis."
 
@@ -179,32 +184,33 @@ def generate_summary(conversation_history: list) -> str:
         content = msg.get("content", "")
         history_str += f"{role.upper()}: {content}\n"
 
-    prompt = f"""You are a senior business analyst writing an executive briefing summary.
+    prompt = f"""You are a top-tier management consultant drafting a post-session strategic briefing for a leadership team.
 
-Below is the conversation from a data analysis session:
-
+Review of the analytical discourse:
 {history_str}
 
-Generate a professional executive summary with these sections:
+Synthesize this session into a high-level strategic executive summary with the following distinct sections:
 
-KEY INSIGHTS:
-- List the top 3-5 insights discovered
+STRATEGIC SYNOPSIS:
+- Synthesize the 3-5 most critical discoveries into a coherent narrative of the current state.
 
-BEST PERFORMING AREAS:
-- Highlight top campaigns, channels, or segments
+PERFORMANCE FRONTIERS:
+- Identify the primary engines of growth or efficiency (campaigns, channels, or segments).
 
-ROI OBSERVATIONS:
-- Any ROI-related findings
+ROI & FISCAL EFFICIENCY:
+- Detail performance metrics with specific emphasis on ROI optimization and capital allocation.
 
-STRATEGIC RECOMMENDATIONS:
-- 3-4 actionable recommendations based on the data
+ACTIONABLE ROADMAP:
+- Provide 3-4 high-priority strategic recommendations derived directly from the analytical findings.
 
-Keep it concise but comprehensive. Use specific numbers where available.
-Format with clear headers and bullet points.
+Tone Requirements:
+- Clinical, professional, and forward-looking.
+- Avoid hyperbole; favor data-backed precision.
+- Use bullet points for readability.
 """
 
     try:
-        response = model.generate_content(prompt)
-        return response.text.strip()
+        text = call_gemini_with_fallback(prompt)
+        return text.strip()
     except Exception as e:
         return f"Unable to generate summary: {str(e)}"

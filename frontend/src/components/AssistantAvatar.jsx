@@ -5,6 +5,7 @@ import { FiX, FiVolume2, FiVolumeX } from 'react-icons/fi';
 export default function AssistantAvatar({ insights, onClose }) {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [displayText, setDisplayText] = useState('');
+  const timersRef = useRef([]);
   const utteranceRef = useRef(null);
 
   useEffect(() => {
@@ -13,6 +14,7 @@ export default function AssistantAvatar({ insights, onClose }) {
     }
     return () => {
       window.speechSynthesis.cancel();
+      timersRef.current.forEach(clearTimeout);
     };
   }, [insights]);
 
@@ -20,6 +22,8 @@ export default function AssistantAvatar({ insights, onClose }) {
     if (!text || !window.speechSynthesis) return;
 
     window.speechSynthesis.cancel();
+    timersRef.current.forEach(clearTimeout);
+    timersRef.current = [];
 
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.rate = 0.95;
@@ -35,15 +39,20 @@ export default function AssistantAvatar({ insights, onClose }) {
 
     utterance.onstart = () => setIsSpeaking(true);
     utterance.onend = () => setIsSpeaking(false);
+    utterance.onerror = () => setIsSpeaking(false);
     utteranceRef.current = utterance;
 
     // Animate text display
     setDisplayText('');
-    const words = text.split(' ');
+    const words = text.split(/\s+/);
+    let currentText = '';
+
     words.forEach((word, i) => {
-      setTimeout(() => {
-        setDisplayText((prev) => (prev ? prev + ' ' + word : word));
-      }, i * 60);
+      const timer = setTimeout(() => {
+        currentText = currentText ? currentText + ' ' + word : word;
+        setDisplayText(currentText);
+      }, i * 70);
+      timersRef.current.push(timer);
     });
 
     window.speechSynthesis.speak(utterance);
@@ -81,9 +90,8 @@ export default function AssistantAvatar({ insights, onClose }) {
         {/* Avatar */}
         <div className="flex flex-col items-center mb-6">
           <div
-            className={`w-20 h-20 rounded-full bg-gradient-to-br from-orange-500 to-amber-400 flex items-center justify-center text-3xl mb-4 ${
-              isSpeaking ? 'avatar-speaking' : ''
-            }`}
+            className={`w-20 h-20 rounded-full bg-gradient-to-br from-orange-500 to-amber-400 flex items-center justify-center text-3xl mb-4 ${isSpeaking ? 'avatar-speaking' : ''
+              }`}
           >
             🤖
           </div>
@@ -96,7 +104,7 @@ export default function AssistantAvatar({ insights, onClose }) {
         {/* Narration text */}
         <div className="bg-black/20 rounded-xl p-4 mb-4 min-h-[100px] max-h-[200px] overflow-y-auto">
           <p className="text-sm text-white/70 leading-relaxed">
-            {displayText || insights || 'No insights to narrate. Ask a question first.'}
+            {displayText || insights || (isSpeaking ? '' : 'I am ready to analyze your data. Please ask a question in the chat panel, and I will provide a detailed strategic briefing.')}
           </p>
         </div>
 
