@@ -33,8 +33,8 @@ function MetricCard({ icon: Icon, label, value, color, index }) {
         <Icon className="text-xl" style={{ color }} />
       </div>
       <div>
-        <p className="text-white/40 text-xs font-medium uppercase tracking-wider">{label}</p>
-        <p className="text-xl font-bold text-white/90 mt-0.5">{value}</p>
+        <p className="text-sage/50 text-xs font-medium uppercase tracking-wider">{label}</p>
+        <p className="text-xl font-bold text-lemon/90 mt-0.5">{value}</p>
       </div>
     </motion.div>
   );
@@ -47,45 +47,37 @@ export default function Dashboard({ stats, latestChart, columns, onResetData }) 
         icon: FiDollarSign,
         label: 'Total Revenue',
         value: `$${formatNumber(stats.total_revenue)}`,
-        color: '#FFA500',
+        color: '#FACC15',
       },
       {
         icon: FiTarget,
         label: 'Conversions',
         value: formatNumber(stats.total_conversions),
-        color: '#4CAF50',
+        color: '#C9CBA3',
       },
       {
         icon: FiTrendingUp,
         label: 'Avg ROI',
         value: `${stats.avg_roi?.toFixed?.(2) ?? stats.avg_roi}`,
-        color: '#2196F3',
+        color: '#FEF08A',
       },
       {
         icon: FiBarChart2,
         label: 'Campaigns',
         value: formatNumber(stats.total_campaigns),
-        color: '#E040FB',
+        color: '#723D46',
       },
       {
         icon: FiAward,
         label: 'Top Channel',
         value: stats.top_channel || 'N/A',
-        color: '#FFD54F',
+        color: '#FACC15',
       },
     ]
     : [];
 
   return (
     <div className="space-y-6">
-      {/* Metric Cards */}
-      {metrics.length > 0 && (
-        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-          {metrics.map((m, i) => (
-            <MetricCard key={m.label} {...m} index={i} />
-          ))}
-        </div>
-      )}
 
       {/* Latest Chart */}
       {latestChart ? (
@@ -112,11 +104,11 @@ export default function Dashboard({ stats, latestChart, columns, onResetData }) 
               transition={{ delay: 0.3 }}
               className="glass-card p-5"
             >
-              <h3 className="text-sm font-semibold text-orange-400 mb-2 flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-orange-400" />
+              <h3 className="text-sm font-semibold text-yellow mb-2 flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-yellow" />
                 AI Insights
               </h3>
-              <p className="text-white/70 text-sm leading-relaxed">{latestChart.insights}</p>
+              <p className="text-lemon/70 text-sm leading-relaxed">{latestChart.insights}</p>
             </motion.div>
           )}
 
@@ -127,7 +119,7 @@ export default function Dashboard({ stats, latestChart, columns, onResetData }) 
               animate={{ opacity: 1 }}
               transition={{ delay: 0.4 }}
             >
-              <p className="text-xs text-white/30 font-medium uppercase tracking-wider mb-2">Generated SQL</p>
+              <p className="text-xs text-sage/35 font-medium uppercase tracking-wider mb-2">Generated SQL</p>
               <div className="sql-block">{latestChart.sql}</div>
             </motion.div>
           )}
@@ -139,13 +131,13 @@ export default function Dashboard({ stats, latestChart, columns, onResetData }) 
           transition={{ delay: 0.5 }}
           className="glass-card p-12 text-center"
         >
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-orange-500/10 flex items-center justify-center mb-4">
-            <FiBarChart2 className="text-orange-400 text-2xl" />
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-yellow/10 flex items-center justify-center mb-4">
+            <FiBarChart2 className="text-yellow text-2xl" />
           </div>
-          <h3 className="text-lg font-semibold text-white/80 mb-2">Ask a Question</h3>
-          <p className="text-white/40 text-sm max-w-md mx-auto">
+          <h3 className="text-lg font-semibold text-lemon/80 mb-2">Ask a Question</h3>
+          <p className="text-sage/45 text-sm max-w-md mx-auto">
             Type or speak a question in the chat panel to generate charts and insights. Try:
-            <span className="block mt-2 text-orange-400/70 italic">
+            <span className="block mt-2 text-yellow/70 italic">
               "Show revenue by marketing channel"
             </span>
           </p>

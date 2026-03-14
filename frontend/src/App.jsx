@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import HomePage from './components/HomePage';
 import UploadScreen from './components/UploadScreen';
 import Dashboard from './components/Dashboard';
 import ChatPanel from './components/ChatPanel';
@@ -7,7 +8,7 @@ import ChatPanel from './components/ChatPanel';
 const API_BASE = 'http://localhost:8000';
 
 function App() {
-  const [dataLoaded, setDataLoaded] = useState(false);
+  const [currentPage, setCurrentPage] = useState('home'); // 'home' | 'upload' | 'dashboard'
   const [stats, setStats] = useState(null);
   const [columns, setColumns] = useState([]);
   const [latestChart, setLatestChart] = useState(null);
@@ -33,7 +34,7 @@ function App() {
 
           setStats(statsData);
           setColumns(colsData.columns);
-          setDataLoaded(true);
+          // Data is already loaded — still show home page first
         }
       } catch (err) {
         console.error("Failed to sync with backend:", err);
@@ -45,10 +46,19 @@ function App() {
     checkBackendStatus();
   }, []);
 
+  const handleGetStarted = useCallback(() => {
+    // If data is already loaded, go straight to dashboard
+    if (stats && columns.length > 0) {
+      setCurrentPage('dashboard');
+    } else {
+      setCurrentPage('upload');
+    }
+  }, [stats, columns]);
+
   const handleUploadSuccess = useCallback((result) => {
-    setDataLoaded(true);
     setStats(result.stats);
     setColumns(result.columns);
+    setCurrentPage('dashboard');
   }, []);
 
   const handleNewChart = useCallback((chartData) => {
@@ -65,22 +75,22 @@ function App() {
     } catch (err) {
       console.error("Failed to reset backend data:", err);
     }
-    setDataLoaded(false);
     setStats(null);
     setColumns([]);
     setLatestChart(null);
     setConversationHistory([]);
+    setCurrentPage('upload');
   }, []);
 
   if (isInitializing) {
     return (
-      <div className="flex items-center justify-center h-screen bg-[#0a0a0f]">
+      <div className="flex items-center justify-center h-screen" style={{ background: '#121212' }}>
         <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-orange-500/10 flex items-center justify-center text-orange-500">
+          <div className="w-12 h-12 rounded-xl bg-yellow/10 flex items-center justify-center text-yellow">
             <div className="w-6 h-6 border-2 border-current border-t-transparent rounded-full animate-spin" />
           </div>
-          <p className="text-white/40 text-xs font-semibold uppercase tracking-widest animate-pulse">Syncing with BI Engine...</p>
-          <p className="text-white/20 text-[10px]">Connecting to {API_BASE}/health</p>
+          <p className="text-lemon/50 text-xs font-semibold uppercase tracking-widest animate-pulse">Syncing with BI Engine...</p>
+          <p className="text-sage/25 text-[10px]">Connecting to {API_BASE}/health</p>
         </div>
       </div>
     );
@@ -89,7 +99,19 @@ function App() {
   return (
     <div className="min-h-screen relative">
       <AnimatePresence mode="wait">
-        {!dataLoaded ? (
+        {currentPage === 'home' && (
+          <motion.div
+            key="home"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, scale: 0.98 }}
+            transition={{ duration: 0.4 }}
+          >
+            <HomePage onGetStarted={handleGetStarted} />
+          </motion.div>
+        )}
+
+        {currentPage === 'upload' && (
           <motion.div
             key="upload"
             initial={{ opacity: 0 }}
@@ -99,7 +121,9 @@ function App() {
           >
             <UploadScreen onUploadSuccess={handleUploadSuccess} apiBase={API_BASE} />
           </motion.div>
-        ) : (
+        )}
+
+        {currentPage === 'dashboard' && (
           <motion.div
             key="dashboard"
             initial={{ opacity: 0, y: 20 }}
@@ -108,25 +132,25 @@ function App() {
             className="flex flex-col h-screen"
           >
             {/* Top Bar */}
-            <header className="flex items-center justify-between px-6 py-4 border-b border-white/5 bg-[#0a0a0f]/80 backdrop-blur-md sticky top-0 z-40">
+            <header className="flex items-center justify-between px-6 py-4 border-b border-sage/8 sticky top-0 z-40" style={{ background: 'rgba(30, 18, 20, 0.85)', backdropFilter: 'blur(16px)' }}>
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-amber-400 flex items-center justify-center text-lg font-bold text-dark-900 shadow-lg shadow-orange-500/10">
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center text-lg font-bold text-mocha-darkest shadow-lg" style={{ background: 'linear-gradient(135deg, #FACC15, #723D46)', boxShadow: '0 4px 15px rgba(250, 204, 21, 0.2)' }}>
                   BI
                 </div>
                 <div>
-                  <h1 className="text-sm font-bold text-white tracking-tight">Conversational BI</h1>
-                  <p className="text-[10px] text-white/30 uppercase font-black tracking-widest">Analytics Dashboard</p>
+                  <h1 className="text-sm font-bold text-lemon tracking-tight">Conversational BI</h1>
+                  <p className="text-[10px] text-sage/40 uppercase font-black tracking-widest">Analytics Dashboard</p>
                 </div>
               </div>
               <div className="flex items-center gap-4">
                 <button
                   onClick={handleResetData}
-                  className="px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest bg-white/5 text-white/60 hover:text-orange-400 hover:bg-orange-500/10 border border-white/10 hover:border-orange-500/30 transition-all"
+                  className="px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest bg-plum/30 text-sage/70 hover:text-yellow border border-sage/10 hover:border-yellow/30 hover:bg-yellow/10 transition-all"
                 >
                   Upload New File
                 </button>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest bg-sage/10 text-sage border border-sage/20">
+                  <span className="w-1.5 h-1.5 rounded-full bg-sage animate-pulse" />
                   Live
                 </span>
               </div>
@@ -145,7 +169,7 @@ function App() {
               </div>
 
               {/* Chat Panel  */}
-              <div className="w-[440px] border-l border-white/5 flex flex-col">
+              <div className="w-[440px] border-l border-sage/8 flex flex-col">
                 <ChatPanel
                   apiBase={API_BASE}
                   columns={columns}
